@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FinanzasApp Pro</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style type="text/tailwindcss">
+body{font-family:Inter,system-ui,sans-serif}
+@layer components{
+.card{@apply bg-white dark:bg-slate-800 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm p-5}
+.inp{@apply w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500}
+.btn{@apply px-3 py-2 rounded-xl text-sm font-medium bg-indigo-600 text-white hover:bg-indigo-700 transition}
+.btn2{@apply px-3 py-2 rounded-xl text-sm font-medium bg-slate-100 dark:bg-slate-700 hover:bg-slate-200 dark:hover:bg-slate-600 transition}
+.lbl{@apply text-xs text-slate-500 dark:text-slate-400 mb-1 block}
+.h3{@apply text-sm font-semibold text-slate-500 dark:text-slate-400 mb-3}
+}
+.anim{animation:pop .15s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 min-h-screen">
+<header class="bg-indigo-600 dark:bg-indigo-900 text-white shadow-lg sticky top-0 z-30">
+ <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+  <div><h1 class="text-xl font-bold">FinanzasApp Pro</h1><p id="today" class="text-indigo-200 text-xs"></p></div>
+  <div class="flex items-center gap-2">
+   <select id="cur" onchange="S.cur=this.value;persist();render()" class="bg-indigo-700/60 rounded-xl px-2 py-2 text-sm border border-indigo-400/40" title="Moneda">
+    <option>$</option><option>€</option><option>ARS</option><option>USD</option><option>MXN</option><option>COP</option></select>
+   <button onclick="openExport()" class="bg-indigo-700/60 hover:bg-indigo-700 rounded-xl px-3 py-2 text-sm border border-indigo-400/40">Respaldo</button>
+   <button onclick="openBudget()" class="bg-indigo-700/60 hover:bg-indigo-700 rounded-xl px-3 py-2 text-sm border border-indigo-400/40">Presupuesto</button>
+   <button id="themeBtn" onclick="toggleTheme()" class="bg-indigo-700/60 hover:bg-indigo-700 rounded-xl px-3 py-2 text-sm border border-indigo-400/40" aria-label="Cambiar tema"></button>
+  </div>
+ </div>
+</header>
+
+<main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+ <section id="kpi" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></section>
+ <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+  <div class="space-y-6">
+   <div class="card">
+    <h2 id="formTitle" class="font-semibold mb-3">Nuevo movimiento</h2>
+    <div class="grid grid-cols-2 gap-2 mb-3">
+     <button id="tG" onclick="setType('g')" class="btn2">Gasto</button>
+     <button id="tI" onclick="setType('i')" class="btn2">Ingreso</button>
+    </div>
+    <div class="space-y-3">
+     <div><label class="lbl" for="fDesc">Descripción</label><input id="fDesc" class="inp" maxlength="60" placeholder="Ej. Supermercado"></div>
+     <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl" for="fAmt">Monto</label><input id="fAmt" type="number" min="0" step="0.01" class="inp" placeholder="0.00"></div>
+      <div><label class="lbl" for="fDate">Fecha</label><input id="fDate" type="date" class="inp"></div>
+     </div>
+     <div class="grid grid-cols-2 gap-3">
+      <div><label class="lbl" for="fCat">Categoría</label><select id="fCat" class="inp"></select></div>
+      <div><label class="lbl" for="fAcc">Cuenta / método</label><select id="fAcc" class="inp"></select></div>
+     </div>
+     <div><label class="lbl" for="fNote">Nota (opcional)</label><input id="fNote" class="inp" maxlength="80"></div>
+     <label class="flex items-center gap-2 text-sm"><input id="fRec" type="checkbox" class="rounded"> Recurrente mensual</label>
+     <div class="flex gap-2"><button class="btn flex-1" id="saveBtn" onclick="submitTx()">Guardar</button><button id="cancelBtn" class="btn2 hidden" onclick="resetForm()">Cancelar</button></div>
+    </div>
+   </div>
+   <div class="card" id="budgetCard"></div>
+   <div class="card">
+    <div class="flex justify-between items-center mb-3"><h3 class="h3 !mb-0">Metas de ahorro</h3><button class="btn2 !py-1" onclick="openGoal()">+ Nueva</button></div>
+    <div id="goals" class="space-y-4"></div>
+   </div>
+  </div>
+
+  <div class="lg:col-span-2 space-y-6">
+   <div class="card">
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+     <input id="fQ" class="inp col-span-2 sm:col-span-1" placeholder="Buscar..." oninput="F.q=this.value.toLowerCase();render(1)" aria-label="Buscar">
+     <select id="fM" class="inp" onchange="F.m=this.value;render()" aria-label="Mes"></select>
+     <select id="fC" class="inp" onchange="F.c=this.value;render()" aria-label="Categoría"></select>
+     <select id="fA" class="inp" onchange="F.a=this.value;render()" aria-label="Cuenta"></select>
+    </div>
+   </div>
+   <div class="card !p-0 overflow-hidden">
+    <div class="px-5 py-3 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center gap-2">
+     <h3 class="font-semibold">Movimientos <span id="cnt" class="text-xs font-normal text-slate-500"></span></h3>
+     <button id="recBtn" class="btn !py-1" onclick="applyRec()"></button>
+    </div>
+    <div class="overflow-auto max-h-96">
+     <table class="w-full text-sm text-left">
+      <thead class="bg-slate-50 dark:bg-slate-900 text-xs text-slate-500 sticky top-0"><tr>
+       <th class="px-4 py-2">Fecha</th><th class="px-4 py-2">Detalle</th><th class="px-4 py-2">Categoría</th><th class="px-4 py-2">Cuenta</th><th class="px-4 py-2 text-right">Monto</th><th class="px-4 py-2"></th></tr></thead>
+      <tbody id="tbody" class="divide-y divide-slate-100 dark:divide-slate-700"></tbody>
+     </table>
+    </div>
+    <p id="empty" class="hidden text-center text-slate-500 py-10 text-sm">Sin movimientos para estos filtros. Registra uno o limpia los filtros.</p>
+   </div>
+   <div class="grid grid-cols-1 md:grid-cols-5 gap-6">
+    <div class="card md:col-span-3"><h3 class="h3">Ingresos vs. gastos del año</h3><div class="relative h-64"><canvas id="cMonth"></canvas></div></div>
+    <div class="card md:col-span-2"><h3 class="h3">Gastos por categoría</h3><div class="relative h-64"><canvas id="cCat"></canvas></div></div>
+   </div>
+   <div class="card"><h3 class="h3">Top 3 categorías de gasto</h3><div id="top" class="space-y-3"></div></div>
+  </div>
+ </div>
+</main>
+<div id="mod"></div>
+<div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50"></div>
+
+<script>
+/* ===== Constantes y estado ===== */
+const KEY='finanzasPro_v2';
+const CATS={g:['Alimentación','Transporte','Vivienda','Ocio','Salud','Servicios','Otros'],i:['Salario','Freelance','Inversiones','Ventas','Otros']};
+const ACCS=['Efectivo','Tarjeta de débito','Tarjeta de crédito','Billetera virtual'];
+const COL=['#6366f1','#22c55e','#f59e0b','#ef4444','#06b6d4','#a855f7','#94a3b8'];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const ymOf=d=>iso(d).slice(0,7);
+let S,F={q:'',m:'',c:'',a:''},type='g',editId=null,charts={};
+
+/* ===== Persistencia y datos demo ===== */
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
+function load(){
+  try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){S=null}
+  if(!S||!Array.isArray(S.tx))S=demo();
+}
+function demo(){
+  const t=[],n=new Date();let id=1,r=7;const rnd=()=>(r=(r*9301+49297)%233280)/233280;
+  for(let m=5;m>=0;m--){
+    const d=new Date(n.getFullYear(),n.getMonth()-m,1);
+    const add=(ty,desc,amt,cat,day,acc,rec,note='')=>{
+      if(m===0)day=Math.min(day,n.getDate());
+      t.push({id:id++,type:ty,desc,amt:Math.round(amt),cat,date:iso(new Date(d.getFullYear(),d.getMonth(),day)),acc,rec,note});
+    };
+    add('i','Sueldo',1800,'Salario',1,'Billetera virtual',true);
+    if(m>0){
+      add('g','Alquiler',450,'Vivienda',2,'Billetera virtual',true);
+      add('g','Netflix',9,'Ocio',5,'Tarjeta de crédito',true);
+      add('g','Gimnasio',25,'Salud',6,'Tarjeta de débito',true);
+    }
+    if(rnd()>.3)add('i','Proyecto freelance',200+rnd()*400,'Freelance',12,'Billetera virtual',false,'Diseño web');
+    for(let k=0;k<4;k++)add('g','Supermercado',60+rnd()*70,'Alimentación',3+k*7,'Tarjeta de débito',false);
+    add('g','Transporte público',25+rnd()*30,'Transporte',8,'Efectivo',false);
+    add('g','Salida con amigos',30+rnd()*60,'Ocio',15,'Efectivo',false);
+    add('g','Luz e internet',55+rnd()*20,'Servicios',10,'Billetera virtual',false);
+  }
+  return{tx:t,goals:[{id:1,name:'Fondo de emergencia',target:3000,saved:1150},{id:2,name:'Vacaciones',target:1500,saved:400}],budget:1200,cur:'$',theme:'light'};
+}
+
+/* ===== Utilidades ===== */
+function fmt(n){
+  const c=S.cur||'$',p=/^[A-Z]/.test(c)?c+' ':c;
+  return(n<0?'-':'')+p+Math.abs(n).toLocaleString('es-AR',{minimumFractionDigits:2,maximumFractionDigits:2});
+}
+function toast(msg,kind){
+  const el=$('toast');
+  el.innerHTML=`<div class="anim px-4 py-2 rounded-xl text-sm text-white shadow-lg ${kind==='err'?'bg-red-600':'bg-slate-800'}">${esc(msg)}</div>`;
+  clearTimeout(toast.t);toast.t=setTimeout(()=>el.innerHTML='',2500);
+}
+function modal(h){$('mod').innerHTML=`<div class="fixed inset-0 z-40 bg-black/50 flex items-center justify-center p-4" onclick="if(event.target===this)closeM()"><div class="card w-full max-w-sm anim">${h}</div></div>`}
+function closeM(){$('mod').innerHTML=''}
+function ask(msg,fn){window._cb=fn;modal(`<p class="mb-4 text-sm">${esc(msg)}</p><div class="flex gap-2 justify-end"><button class="btn2" onclick="closeM()">Cancelar</button><button class="btn !bg-red-600" onclick="closeM();_cb()">Confirmar</button></div>`)}
+function download(name,content,mime){
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function toggleTheme(){S.theme=S.theme==='dark'?'light':'dark';persist();render()}
+const sumTx=(f,ty)=>S.tx.filter(t=>t.type===ty&&f(t)).reduce((a,t)=>a+t.amt,0);
+
+/* ===== Formulario ===== */
+function setType(t){
+  type=t;
+  const on='!bg-indigo-600 !text-white';
+  $('tG').className='btn2 '+(t==='g'?on:'');$('tI').className='btn2 '+(t==='i'?on:'');
+  const cur=$('fCat').value;
+  $('fCat').innerHTML=CATS[t].map(c=>`<option>${c}</option>`).join('');
+  if(CATS[t].includes(cur))$('fCat').value=cur;
+}
+function resetForm(){
+  editId=null;['fDesc','fAmt','fNote'].forEach(i=>$(i).value='');
+  $('fRec').checked=false;$('fDate').value=iso(new Date());
+  $('formTitle').textContent='Nuevo movimiento';$('saveBtn').textContent='Guardar';$('cancelBtn').classList.add('hidden');
+  setType('g');
+}
+function submitTx(){
+  const desc=$('fDesc').value.trim(),amt=parseFloat($('fAmt').value),date=$('fDate').value;
+  if(!desc||!(amt>0)||!date)return toast('Completa descripción, un monto mayor a 0 y la fecha','err');
+  const o={type,desc,amt,cat:$('fCat').value,date,acc:$('fAcc').value,note:$('fNote').value.trim(),rec:$('fRec').checked};
+  if(editId)Object.assign(S.tx.find(t=>t.id===editId),o);else S.tx.push({id:Date.now(),...o});
+  const wasEdit=!!editId;resetForm();persist();render();toast(wasEdit?'Movimiento actualizado':'Movimiento guardado');
+}
+function editTx(id){
+  const t=S.tx.find(x=>x.id===id);if(!t)return;
+  editId=id;setType(t.type);
+  $('fDesc').value=t.desc;$('fAmt').value=t.amt;$('fDate').value=t.date;$('fCat').value=t.cat;$('fAcc').value=t.acc;$('fNote').value=t.note||'';$('fRec').checked=!!t.rec;
+  $('formTitle').textContent='Editar movimiento';$('saveBtn').textContent='Guardar cambios';$('cancelBtn').classList.remove('hidden');
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function delTx(id){ask('¿Eliminar este movimiento?',()=>{S.tx=S.tx.filter(t=>t.id!==id);persist();render();toast('Movimiento eliminado')})}
+
+/* ===== Recurrentes ===== */
+function pending(){
+  const ym=ymOf(new Date()),g={};
+  S.tx.filter(t=>t.rec).forEach(t=>(g[t.type+t.desc]=g[t.type+t.desc]||[]).push(t));
+  return Object.values(g).filter(a=>!a.some(t=>t.date.startsWith(ym))).map(a=>a.sort((x,y)=>y.date.localeCompare(x.date))[0]);
+}
+function applyRec(){
+  const p=pending();if(!p.length)return toast('Las recurrentes de este mes ya están aplicadas');
+  const n=new Date(),dim=new Date(n.getFullYear(),n.getMonth()+1,0).getDate();
+  p.forEach((t,i)=>S.tx.push({...t,id:Date.now()+i,date:iso(new Date(n.getFullYear(),n.getMonth(),Math.min(+t.date.slice(8),dim)))}));
+  persist();render();toast(`${p.length} movimiento(s) recurrente(s) aplicados`);
+}
+
+/* ===== Presupuesto y metas ===== */
+function openBudget(){
+  modal(`<h3 class="font-semibold mb-3">Presupuesto mensual de gastos</h3><label class="lbl" for="bIn">Límite</label><input id="bIn" type="number" min="0" class="inp mb-4" value="${S.budget||''}"><div class="flex gap-2 justify-end"><button class="btn2" onclick="closeM()">Cancelar</button><button class="btn" onclick="S.budget=Math.max(0,parseFloat($('bIn').value)||0);persist();closeM();render()">Guardar</button></div>`);
+}
+function openGoal(){
+  modal(`<h3 class="font-semibold mb-3">Nueva meta</h3><label class="lbl" for="gN">Nombre</label><input id="gN" class="inp mb-3" maxlength="40" placeholder="Ej. Auto nuevo"><label class="lbl" for="gT">Monto objetivo</label><input id="gT" type="number" min="1" class="inp mb-4"><div class="flex gap-2 justify-end"><button class="btn2" onclick="closeM()">Cancelar</button><button class="btn" onclick="addGoal()">Crear</button></div>`);
+}
+function addGoal(){
+  const name=$('gN').value.trim(),target=parseFloat($('gT').value);
+  if(!name||!(target>0))return toast('Indica nombre y un objetivo mayor a 0','err');
+  S.goals.push({id:Date.now(),name,target,saved:0});persist();closeM();render();
+}
+function openDeposit(id){
+  modal(`<h3 class="font-semibold mb-3">Abonar a la meta</h3><label class="lbl" for="dIn">Monto</label><input id="dIn" type="number" min="0" class="inp mb-4"><div class="flex gap-2 justify-end"><button class="btn2" onclick="closeM()">Cancelar</button><button class="btn" onclick="deposit(${id})">Abonar</button></div>`);
+}
+function deposit(id){
+  const v=parseFloat($('dIn').value);if(!(v>0))return toast('Ingresa un monto mayor a 0','err');
+  S.goals.find(g=>g.id===id).saved+=v;persist();closeM();render();toast('Abono registrado');
+}
+function delGoal(id){ask('¿Eliminar esta meta?',()=>{S.goals=S.goals.filter(g=>g.id!==id);persist();render()})}
+
+/* ===== Respaldo ===== */
+function openExport(){
+  modal(`<h3 class="font-semibold mb-3">Respaldo de datos</h3><div class="space-y-2"><button class="btn w-full" onclick="expJSON()">Exportar respaldo completo (JSON)</button><button class="btn2 w-full" onclick="expCSV()">Exportar movimientos (CSV / Excel)</button><label class="btn2 w-full block text-center cursor-pointer">Importar respaldo JSON<input type="file" accept=".json" class="hidden" onchange="impJSON(this.files[0])"></label><button class="btn2 w-full" onclick="closeM()">Cerrar</button></div>`);
+}
+function expJSON(){download(`finanzas-respaldo-${iso(new Date())}.json`,JSON.stringify(S,null,2),'application/json')}
+function expCSV(){
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[['Fecha','Tipo','Descripción','Categoría','Cuenta','Monto','Recurrente','Nota'].map(q).join(',')]
+    .concat(S.tx.map(t=>[t.date,t.type==='i'?'Ingreso':'Gasto',t.desc,t.cat,t.acc,t.amt,t.rec?'Sí':'No',t.note].map(q).join(',')));
+  download(`finanzas-movimientos-${iso(new Date())}.csv`,'\ufeff'+rows.join('\n'),'text/csv;charset=utf-8');
+}
+function impJSON(file){
+  if(!file)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const d=JSON.parse(rd.result);if(!Array.isArray(d.tx))throw 0;
+      ask('Esto reemplazará tus datos actuales. ¿Continuar?',()=>{S={goals:[],budget:0,cur:'$',theme:'light',...d};persist();render();toast('Respaldo importado')});
+    }catch(e){toast('El archivo no es un respaldo válido','err')}
+  };
+  rd.readAsText(file);
+}
+
+/* ===== Render ===== */
+function dl(a,b,upGood){
+  if(!b)return'<span class="text-xs text-slate-400">Sin datos del mes anterior</span>';
+  const p=(a-b)/b*100,good=upGood?p>=0:p<=0;
+  return`<span class="text-xs font-medium ${good?'text-emerald-600':'text-red-500'}">${p>=0?'▲':'▼'} ${Math.abs(p).toFixed(1)}% vs. mes anterior</span>`;
+}
+function render(keepFilters){
+  document.documentElement.classList.toggle('dark',S.theme==='dark');
+  $('themeBtn').textContent=S.theme==='dark'?'Claro':'Oscuro';
+  $('cur').value=S.cur;
+  $('today').textContent=new Date().toLocaleDateString('es',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  const now=new Date(),ym=ymOf(now),pm=ymOf(new Date(now.getFullYear(),now.getMonth()-1,1));
+  const iM=sumTx(t=>t.date.startsWith(ym),'i'),eM=sumTx(t=>t.date.startsWith(ym),'g');
+  const iP=sumTx(t=>t.date.startsWith(pm),'i'),eP=sumTx(t=>t.date.startsWith(pm),'g');
+  const bal=sumTx(()=>1,'i')-sumTx(()=>1,'g'),sr=iM>0?(iM-eM)/iM*100:0;
+  const health=iM===0?'Sin ingresos este mes':sr>=20?'Salud financiera excelente':sr>=10?'Buena salud financiera':sr>=0?'Margen ajustado':'Gastas más de lo que ingresas';
+  const kc=(t,v,sub,cls='')=>`<div class="card"><p class="text-xs text-slate-500 dark:text-slate-400">${t}</p><p class="text-2xl font-bold mt-1 ${cls}">${v}</p><div class="mt-1">${sub}</div></div>`;
+  $('kpi').innerHTML=
+    kc('Balance neto total',fmt(bal),`<span class="text-xs text-slate-500">${health}</span>`,bal<0?'text-red-500':'')+
+    kc('Ingresos del mes',fmt(iM),dl(iM,iP,true),'text-emerald-600')+
+    kc('Gastos del mes',fmt(eM),dl(eM,eP,false),'text-red-500')+
+    kc('Tasa de ahorro',sr.toFixed(1)+'%',`<div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 mt-2"><div class="h-2 rounded-full ${sr<0?'bg-red-500':'bg-indigo-500'}" style="width:${Math.max(0,Math.min(100,sr))}%"></div></div>`);
+
+  // Presupuesto
+  const pct=S.budget>0?eM/S.budget*100:0;
+  $('budgetCard').innerHTML=`<div class="flex justify-between items-center mb-3"><h3 class="h3 !mb-0">Presupuesto del mes</h3><button class="text-xs text-indigo-500 hover:underline" onclick="openBudget()">Editar</button></div>
+   <div class="flex justify-between text-sm mb-2"><span>Gastado: <b>${fmt(eM)}</b></span><span class="text-slate-500">Límite: ${fmt(S.budget||0)}</span></div>
+   <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-3"><div class="h-3 rounded-full transition-all ${pct>=100?'bg-red-500':pct>=80?'bg-amber-500':'bg-emerald-500'}" style="width:${Math.min(100,pct)}%"></div></div>
+   <p class="text-xs text-slate-500 mt-2">${S.budget>0?(pct>=100?`Superaste el límite por ${fmt(eM-S.budget)}.`:`Te quedan ${fmt(S.budget-eM)} (${pct.toFixed(0)}% usado).`):'Define un límite para controlar tus gastos.'}</p>`;
+
+  // Metas
+  $('goals').innerHTML=S.goals.length?S.goals.map(g=>{
+    const p=Math.min(100,g.saved/g.target*100);
+    return`<div><div class="flex justify-between text-sm"><b>${esc(g.name)}</b><span class="text-slate-500">${p.toFixed(0)}%</span></div>
+     <div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2.5 my-1.5"><div class="h-2.5 rounded-full bg-indigo-500 transition-all" style="width:${p}%"></div></div>
+     <div class="flex justify-between items-center text-xs text-slate-500"><span>${fmt(g.saved)} de ${fmt(g.target)}</span>
+     <span class="flex gap-2"><button class="text-indigo-500 hover:underline" onclick="openDeposit(${g.id})">Abonar</button><button class="text-red-500 hover:underline" onclick="delGoal(${g.id})">Eliminar</button></span></div></div>`;
+  }).join(''):'<p class="text-sm text-slate-500">Crea tu primera meta, por ejemplo un fondo de emergencia.</p>';
+
+  // Filtros (los selects se reconstruyen; el buscador no, para no perder el foco)
+  const months=[...new Set(S.tx.map(t=>t.date.slice(0,7)))].sort().reverse();
+  const cats=[...new Set([...CATS.g,...CATS.i])];
+  const opt=(arr,v,all,lab=x=>x)=>`<option value="">${all}</option>`+arr.map(x=>`<option value="${esc(x)}" ${x===v?'selected':''}>${esc(lab(x))}</option>`).join('');
+  $('fM').innerHTML=opt(months,F.m,'Todos los meses',m=>{const[y,mo]=m.split('-');return new Date(y,mo-1,1).toLocaleDateString('es',{month:'long',year:'numeric'})});
+  $('fC').innerHTML=opt(cats,F.c,'Todas las categorías');
+  $('fA').innerHTML=opt(ACCS,F.a,'Todas las cuentas');
+
+  const L=S.tx.filter(t=>(!F.m||t.date.startsWith(F.m))&&(!F.c||t.cat===F.c)&&(!F.a||t.acc===F.a)&&(!F.q||(t.desc+' '+(t.note||'')).toLowerCase().includes(F.q)))
+    .sort((a,b)=>b.date.localeCompare(a.date)||b.id-a.id);
+  $('cnt').textContent=`(${L.length})`;
+  $('empty').classList.toggle('hidden',L.length>0);
+  $('tbody').innerHTML=L.map(t=>`<tr class="hover:bg-slate-50 dark:hover:bg-slate-700/40">
+    <td class="px-4 py-2 whitespace-nowrap text-slate-500">${t.date.split('-').reverse().join('/')}</td>
+    <td class="px-4 py-2">${esc(t.desc)}${t.rec?' <span class="text-[10px] bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-200 px-1.5 py-0.5 rounded-full">recurrente</span>':''}${t.note?`<div class="text-xs text-slate-400">${esc(t.note)}</div>`:''}</td>
+    <td class="px-4 py-2">${esc(t.cat)}</td><td class="px-4 py-2 text-slate-500">${esc(t.acc)}</td>
+    <td class="px-4 py-2 text-right font-semibold whitespace-nowrap ${t.type==='i'?'text-emerald-600':'text-red-500'}">${t.type==='i'?'+':'-'}${fmt(t.amt)}</td>
+    <td class="px-4 py-2 whitespace-nowrap text-right"><button class="text-indigo-500 hover:underline mr-2" onclick="editTx(${t.id})">Editar</button><button class="text-red-500 hover:underline" onclick="delTx(${t.id})">Borrar</button></td></tr>`).join('');
+  const np=pending().length;
+  $('recBtn').textContent=np?`Aplicar recurrentes (${np})`:'Recurrentes al día';
+
+  // Top categorías y dona (sobre gastos filtrados)
+  const byCat={};L.filter(t=>t.type==='g').forEach(t=>byCat[t.cat]=(byCat[t.cat]||0)+t.amt);
+  const ent=Object.entries(byCat).sort((a,b)=>b[1]-a[1]),tot=ent.reduce((a,e)=>a+e[1],0);
+  $('top').innerHTML=ent.length?ent.slice(0,3).map((e,i)=>`<div><div class="flex justify-between text-sm"><span>${i+1}. ${esc(e[0])}</span><span class="font-semibold">${fmt(e[1])} <span class="text-slate-400 font-normal">(${(e[1]/tot*100).toFixed(0)}%)</span></span></div><div class="w-full bg-slate-100 dark:bg-slate-700 rounded-full h-2 mt-1"><div class="h-2 rounded-full" style="width:${e[1]/tot*100}%;background:${COL[i]}"></div></div></div>`).join(''):'<p class="text-sm text-slate-500">Aún no hay gastos en esta selección.</p>';
+
+  drawCharts(ent,tot);
+}
+function drawCharts(ent,tot){
+  const dark=S.theme==='dark',txt=dark?'#cbd5e1':'#475569',grid=dark?'#334155':'#e2e8f0';
+  Chart.defaults.color=txt;Chart.defaults.font.family='Inter,sans-serif';
+  Object.values(charts).forEach(c=>c.destroy());
+  const y=new Date().getFullYear();
+  const mo=['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  const per=ty=>mo.map((_,i)=>sumTx(t=>t.date.startsWith(`${y}-${pad(i+1)}`),ty));
+  charts.m=new Chart($('cMonth'),{type:'bar',data:{labels:mo,datasets:[{label:'Ingresos',data:per('i'),backgroundColor:'#22c55e',borderRadius:4},{label:'Gastos',data:per('g'),backgroundColor:'#ef4444',borderRadius:4}]},
+    options:{responsive:true,maintainAspectRatio:false,scales:{x:{grid:{display:false}},y:{grid:{color:grid},ticks:{callback:v=>fmt(v).replace(/\.00$/,'')}}},plugins:{tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${fmt(c.raw)}`}}}}});
+  charts.c=new Chart($('cCat'),{type:'doughnut',data:{labels:ent.map(e=>e[0]),datasets:[{data:ent.map(e=>e[1]),backgroundColor:COL,borderColor:dark?'#1e293b':'#fff',borderWidth:2}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',labels:{boxWidth:10}},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)} (${(c.raw/tot*100).toFixed(1)}%)`}}}}});
+}
+
+/* ===== Inicio ===== */
+load();
+$('fAcc').innerHTML=ACCS.map(a=>`<option>${a}</option>`).join('');
+resetForm();
+render();
+</script>
+</body>
+</html>
